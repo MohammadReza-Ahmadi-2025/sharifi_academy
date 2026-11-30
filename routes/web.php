@@ -21,6 +21,7 @@ use App\Modules\Comments\Http\Controllers\Site\CourseCommentController;
 use App\Modules\Comments\Http\Controllers\Site\PostCommentController;
 use App\Modules\Courses\Http\Controllers\Site\CourseController;
 use App\Modules\Courses\Http\Controllers\Site\CourseEnrollmentController;
+use App\Modules\Courses\Http\Controllers\Site\EnrollmentPaymentController;
 use App\Modules\Pages\Http\Controllers\Site\PageController as SitePageController;
 use App\Modules\Profile\Http\Controllers\AccountProfileController;
 use App\Modules\Profile\Http\Controllers\Site\InstructorResumeController;
@@ -94,6 +95,11 @@ Route::middleware('auth')->group(function () {
     Route::post('/courses/{course}/{slug}/enrollments', [CourseEnrollmentController::class, 'store'])
         ->whereNumber('course')
         ->name('courses.enrollments.store');
+    Route::get('/enrollments/{enrollment}/payment', [EnrollmentPaymentController::class, 'show'])
+        ->name('enrollments.payment.show');
+    Route::post('/enrollments/{enrollment}/payment', [EnrollmentPaymentController::class, 'store'])
+        ->name('enrollments.payment.store');
+
     Route::post('/courses/{course}/{slug}/comments', [CourseCommentController::class, 'store'])
         ->whereNumber('course')
         ->name('courses.comments.store');

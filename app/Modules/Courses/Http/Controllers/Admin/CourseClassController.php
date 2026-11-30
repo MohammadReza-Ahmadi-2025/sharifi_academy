@@ -105,7 +105,7 @@ class CourseClassController extends Controller
 
         $enrollments = $actor?->can('enrollments-index')
             ? $courseClass->enrollments()
-                ->with('user')
+                ->with(['user', 'receiptFile'])
                 ->latest()
                 ->get()
                 ->map(fn (Enrollment $enrollment) => [
@@ -117,6 +117,8 @@ class CourseClassController extends Controller
                     'status' => $enrollment->status?->value,
                     'status_label' => $enrollment->status?->label(),
                     'price_amount' => $enrollment->price_amount,
+                    'has_receipt' => filled($enrollment->receipt_file_id),
+                    'receipt_url' => $enrollment->receiptFile?->publicUrl() ?: null,
                 ])
             : collect();
 

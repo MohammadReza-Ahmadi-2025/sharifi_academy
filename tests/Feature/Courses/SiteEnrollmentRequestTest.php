@@ -52,11 +52,18 @@ class SiteEnrollmentRequestTest extends TestCase
             'is_public' => true,
         ]);
 
-        $this->actingAs($student)
+        $response = $this->actingAs($student)
             ->post("/courses/{$course->id}/{$course->slug}/enrollments", [
                 'course_class_id' => $class->id,
-            ])
-            ->assertRedirect()
+            ]);
+
+        $enrollment = Enrollment::query()
+            ->where('course_class_id', $class->id)
+            ->where('user_id', $student->id)
+            ->firstOrFail();
+
+        $response
+            ->assertRedirect(route('enrollments.payment.show', $enrollment))
             ->assertSessionHas('success');
 
         $this->assertDatabaseHas('enrollments', [
@@ -64,8 +71,10 @@ class SiteEnrollmentRequestTest extends TestCase
             'user_id' => $student->id,
             'status' => EnrollmentStatus::Pending->value,
         ]);
+        $this->assertNotNull($enrollment->reserved_until);
 
-        Notification::assertSentTo($admin, EnrollmentPendingAdminNotification::class);
+        // Admin is notified after receipt upload, not on reservation start.
+        Notification::assertNotSentTo($admin, EnrollmentPendingAdminNotification::class);
     }
 
     public function test_incomplete_profile_cannot_request_enrollment(): void
@@ -167,6 +176,42 @@ class SiteEnrollmentRequestTest extends TestCase
             'user_id' => $student->id,
             'status' => EnrollmentStatus::Pending->value,
             'price_amount' => 1_800_000,
+        ]);
+    }
+
+    public function test_super_admin_cannot_enroll_when_registration_window_closed(): void
+    {
+        $admin = User::where('mobile', '09120000001')->firstOrFail();
+        $this->assertTrue($admin->hasRole('super-admin'));
+        $this->ensureCompleteProfile($admin);
+
+        $course = Course::query()->create([
+            'title' => 'Closed window',
+            'slug' => 'closed-window-course',
+            'status' => CourseStatus::Published,
+        ]);
+
+        $class = CourseClass::query()->create([
+            'course_id' => $course->id,
+            'name' => 'گروه بسته',
+            'code' => 'CLOSED-01',
+            'status' => CourseClassStatus::Ongoing,
+            'price' => 1_000_000,
+            'is_public' => true,
+            'registration_starts_at' => now()->subMonth(),
+            'registration_ends_at' => now()->subDay(),
+        ]);
+
+        $this->actingAs($admin)
+            ->from("/courses/{$course->id}/{$course->slug}")
+            ->post("/courses/{$course->id}/{$course->slug}/enrollments", [
+                'course_class_id' => $class->id,
+            ])
+            ->assertNotFound();
+
+        $this->assertDatabaseMissing('enrollments', [
+            'course_class_id' => $class->id,
+            'user_id' => $admin->id,
         ]);
     }
 

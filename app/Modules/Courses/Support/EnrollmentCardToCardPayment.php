@@ -1,0 +1,69 @@
+<?php
+
+namespace App\Modules\Courses\Support;
+
+use App\Modules\Courses\Models\Enrollment;
+use App\Modules\Settings\Services\SiteSettingsService;
+
+final class EnrollmentCardToCardPayment
+{
+    public static function windowMinutes(): int
+    {
+        return max(1, (int) config('courses.card_to_card_payment_minutes', 15));
+    }
+
+    public static function requiresPayment(Enrollment $enrollment): bool
+    {
+        return (int) ($enrollment->price_amount ?? 0) > 0;
+    }
+
+    public static function isAwaitingPayment(Enrollment $enrollment): bool
+    {
+        return $enrollment->isPending()
+            && self::requiresPayment($enrollment)
+            && blank($enrollment->receipt_file_id)
+            && blank($enrollment->payment_submitted_at)
+            && $enrollment->reserved_until !== null
+            && $enrollment->reserved_until->isFuture();
+    }
+
+    public static function isAwaitingReview(Enrollment $enrollment): bool
+    {
+        return $enrollment->isPending()
+            && (
+                filled($enrollment->receipt_file_id)
+                || filled($enrollment->payment_submitted_at)
+                || ! self::requiresPayment($enrollment)
+            );
+    }
+
+    public static function isUnpaidExpired(Enrollment $enrollment): bool
+    {
+        return $enrollment->isPending()
+            && self::requiresPayment($enrollment)
+            && blank($enrollment->receipt_file_id)
+            && blank($enrollment->payment_submitted_at)
+            && $enrollment->reserved_until !== null
+            && $enrollment->reserved_until->isPast();
+    }
+
+    /**
+     * @return array{card_number: string|null, card_holder: string|null, bank_name: string|null}
+     */
+    public static function instructions(?SiteSettingsService $settings = null): array
+    {
+        $settings ??= app(SiteSettingsService::class);
+
+        return [
+            'card_number' => filled($settings->get('payment_card_number'))
+                ? trim((string) $settings->get('payment_card_number'))
+                : null,
+            'card_holder' => filled($settings->get('payment_card_holder'))
+                ? trim((string) $settings->get('payment_card_holder'))
+                : null,
+            'bank_name' => filled($settings->get('payment_bank_name'))
+                ? trim((string) $settings->get('payment_bank_name'))
+                : null,
+        ];
+    }
+}

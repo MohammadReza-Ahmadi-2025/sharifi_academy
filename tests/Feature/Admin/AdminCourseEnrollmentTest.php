@@ -203,7 +203,80 @@ class AdminCourseEnrollmentTest extends TestCase
                 ->where('filters.status', 'pending')
                 ->has('enrollments.data', 1)
                 ->where('enrollments.data.0.status', 'pending')
+                ->where('abilities.update', true)
             );
+    }
+
+    public function test_admin_can_confirm_pending_enrollment(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $admin = User::where('mobile', '09120000001')->firstOrFail();
+        $student = User::where('mobile', '09120000003')->firstOrFail();
+
+        $course = $this->createCourse();
+        $class = CourseClass::query()->create([
+            'course_id' => $course->id,
+            'name' => 'کلاس تأیید',
+            'code' => 'CONF1',
+            'status' => CourseClassStatus::Upcoming->value,
+            'price' => 500_000,
+        ]);
+
+        $enrollment = Enrollment::query()->create([
+            'course_class_id' => $class->id,
+            'user_id' => $student->id,
+            'status' => EnrollmentStatus::Pending,
+            'price_amount' => 500_000,
+            'payment_submitted_at' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->from('/admin/course-enrollments')
+            ->put("/admin/courses/{$course->id}/classes/{$class->id}/enrollments/{$enrollment->id}", [
+                'status' => 'confirmed',
+                'price_amount' => 500_000,
+            ])
+            ->assertRedirect('/admin/course-enrollments');
+
+        $enrollment->refresh();
+        $this->assertTrue($enrollment->isConfirmed());
+        $this->assertNotNull($enrollment->confirmed_at);
+    }
+
+    public function test_admin_can_reject_pending_enrollment(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $admin = User::where('mobile', '09120000001')->firstOrFail();
+        $student = User::where('mobile', '09120000003')->firstOrFail();
+
+        $course = $this->createCourse();
+        $class = CourseClass::query()->create([
+            'course_id' => $course->id,
+            'name' => 'کلاس رد',
+            'code' => 'REJ1',
+            'status' => CourseClassStatus::Upcoming->value,
+            'price' => 500_000,
+        ]);
+
+        $enrollment = Enrollment::query()->create([
+            'course_class_id' => $class->id,
+            'user_id' => $student->id,
+            'status' => EnrollmentStatus::Pending,
+            'price_amount' => 500_000,
+            'payment_submitted_at' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->from('/admin/course-enrollments')
+            ->put("/admin/courses/{$course->id}/classes/{$class->id}/enrollments/{$enrollment->id}", [
+                'status' => 'cancelled',
+                'price_amount' => 500_000,
+            ])
+            ->assertRedirect('/admin/course-enrollments');
+
+        $enrollment->refresh();
+        $this->assertTrue($enrollment->isCancelled());
+        $this->assertNotNull($enrollment->cancelled_at);
     }
 
     private function createCourse(): Course

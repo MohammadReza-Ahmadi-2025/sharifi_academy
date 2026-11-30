@@ -29,6 +29,8 @@ type EnrollmentRow = {
     status: string;
     status_label: string;
     price_amount: number;
+    has_receipt?: boolean;
+    receipt_url?: string | null;
 };
 
 type Props = {
@@ -85,12 +87,21 @@ export function ClassEnrollmentPanel({
         form.post(baseUrl, { preserveScroll: true });
     };
 
-    const toggleStatus = (row: EnrollmentRow) => {
-        const nextStatus = row.status === 'confirmed' ? 'cancelled' : 'confirmed';
-        router.put(`${baseUrl}/${row.id}`, {
-            status: nextStatus,
-            price_amount: row.price_amount,
-        }, { preserveScroll: true });
+    const updateStatus = (row: EnrollmentRow, status: 'confirmed' | 'cancelled') => {
+        router.put(
+            `${baseUrl}/${row.id}`,
+            {
+                status,
+                price_amount: row.price_amount,
+            },
+            { preserveScroll: true },
+        );
+    };
+
+    const rejectEnrollment = (row: EnrollmentRow) => {
+        confirmToast(`ثبت‌نام «${row.user_label}» رد شود؟`, () => {
+            updateStatus(row, 'cancelled');
+        });
     };
 
     const syncAdobe = (row: EnrollmentRow) => {
@@ -199,13 +210,14 @@ export function ClassEnrollmentPanel({
                         {showAdobeConnect ? <TableHead>Adobe</TableHead> : null}
                         <TableHead>وضعیت</TableHead>
                         <TableHead>مبلغ</TableHead>
+                        <TableHead>فیش</TableHead>
                         <TableHead className="w-40 text-left">عملیات</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
                     {enrollments.length === 0 ? (
                         <TableEmptyState
-                            colSpan={showAdobeConnect ? 5 : 4}
+                            colSpan={showAdobeConnect ? 6 : 5}
                             title="ثبت‌نامی ثبت نشده"
                             description="از فرم بالا اولین ثبت‌نام را اضافه کنید."
                         />
@@ -240,6 +252,20 @@ export function ClassEnrollmentPanel({
                                     {formatNumberInput(row.price_amount)}
                                 </TableCell>
                                 <TableCell>
+                                    {row.receipt_url ? (
+                                        <a
+                                            href={row.receipt_url}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="text-xs font-semibold text-indigo-600 hover:underline"
+                                        >
+                                            مشاهده
+                                        </a>
+                                    ) : (
+                                        <span className="text-xs text-slate-400">—</span>
+                                    )}
+                                </TableCell>
+                                <TableCell>
                                     <div className="flex justify-end gap-2">
                                         {showAdobeConnect && canUpdate && row.status === 'confirmed' ? (
                                             <AdminButton
@@ -252,9 +278,44 @@ export function ClassEnrollmentPanel({
                                                 {row.adobe_linked ? 'تازه‌سازی Adobe' : 'وصل Adobe'}
                                             </AdminButton>
                                         ) : null}
-                                        {canUpdate ? (
-                                            <AdminButton type="button" variant="outline" size="sm" onClick={() => toggleStatus(row)}>
-                                                {row.status === 'confirmed' ? 'لغو' : 'تأیید'}
+                                        {canUpdate && row.status === 'pending' ? (
+                                            <>
+                                                <AdminButton
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={() => updateStatus(row, 'confirmed')}
+                                                >
+                                                    تأیید
+                                                </AdminButton>
+                                                <AdminButton
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    onClick={() => rejectEnrollment(row)}
+                                                >
+                                                    رد
+                                                </AdminButton>
+                                            </>
+                                        ) : null}
+                                        {canUpdate && row.status === 'confirmed' ? (
+                                            <AdminButton
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => updateStatus(row, 'cancelled')}
+                                            >
+                                                لغو
+                                            </AdminButton>
+                                        ) : null}
+                                        {canUpdate && row.status === 'cancelled' ? (
+                                            <AdminButton
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => updateStatus(row, 'confirmed')}
+                                            >
+                                                تأیید
                                             </AdminButton>
                                         ) : null}
                                         {canDelete ? (

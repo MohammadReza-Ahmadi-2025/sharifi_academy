@@ -26,7 +26,13 @@ class CourseEnrollmentController extends Controller
 
         $this->authorize('requestEnrollment', $courseClass);
 
-        $enrollmentRequests->request($user, $courseClass);
+        $enrollment = $enrollmentRequests->request($user, $courseClass);
+
+        if ($enrollment->isAwaitingPayment()) {
+            return redirect()
+                ->route('enrollments.payment.show', $enrollment)
+                ->with('success', 'لطفاً مبلغ را کارت‌به‌کارت کنید و فیش را تا پایان مهلت آپلود کنید.');
+        }
 
         return back()->with('success', 'درخواست ثبت‌نام شما ثبت شد. پس از بررسی آموزش، نتیجه از طریق حساب کاربری اطلاع‌رسانی می‌شود.');
     }

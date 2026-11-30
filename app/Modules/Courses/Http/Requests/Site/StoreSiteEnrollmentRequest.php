@@ -6,6 +6,7 @@ use App\Modules\Courses\Models\Course;
 use App\Modules\Courses\Models\CourseClass;
 use App\Modules\Courses\Services\SiteEnrollmentRequestService;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\ValidationException;
 
 class StoreSiteEnrollmentRequest extends FormRequest
 {
@@ -51,7 +52,11 @@ class StoreSiteEnrollmentRequest extends FormRequest
     {
         $courseClass = $this->resolveCourseClass();
 
-        abort_if($courseClass === null, 404);
+        if ($courseClass === null) {
+            throw ValidationException::withMessages([
+                'course_class_id' => 'این کلاس در حال حاضر برای ثبت‌نام باز نیست.',
+            ]);
+        }
 
         return $courseClass;
     }

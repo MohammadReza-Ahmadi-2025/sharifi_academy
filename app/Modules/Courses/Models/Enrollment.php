@@ -4,11 +4,14 @@ namespace App\Modules\Courses\Models;
 
 use App\Models\User;
 use App\Modules\Courses\Enums\EnrollmentStatus;
+use App\Modules\Courses\Support\EnrollmentCardToCardPayment;
+use App\Modules\Files\Models\File;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOneThrough;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 #[Fillable([
     'course_class_id',
@@ -18,6 +21,8 @@ use Illuminate\Database\Eloquent\Relations\HasOneThrough;
     'cancelled_at',
     'reserved_until',
     'price_amount',
+    'receipt_file_id',
+    'payment_submitted_at',
     'admin_note',
 ])]
 class Enrollment extends Model
@@ -51,6 +56,7 @@ class Enrollment extends Model
             'confirmed_at' => 'datetime',
             'cancelled_at' => 'datetime',
             'reserved_until' => 'datetime',
+            'payment_submitted_at' => 'datetime',
             'price_amount' => 'integer',
         ];
     }
@@ -69,6 +75,22 @@ class Enrollment extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * @return BelongsTo<File, $this>
+     */
+    public function receiptFile(): BelongsTo
+    {
+        return $this->belongsTo(File::class, 'receipt_file_id');
+    }
+
+    /**
+     * @return MorphMany<File, $this>
+     */
+    public function files(): MorphMany
+    {
+        return $this->morphMany(File::class, 'fileable');
     }
 
     /**
@@ -99,6 +121,21 @@ class Enrollment extends Model
     public function isCancelled(): bool
     {
         return $this->status === EnrollmentStatus::Cancelled;
+    }
+
+    public function needsCardToCardPayment(): bool
+    {
+        return EnrollmentCardToCardPayment::requiresPayment($this);
+    }
+
+    public function isAwaitingPayment(): bool
+    {
+        return EnrollmentCardToCardPayment::isAwaitingPayment($this);
+    }
+
+    public function isAwaitingReview(): bool
+    {
+        return EnrollmentCardToCardPayment::isAwaitingReview($this);
     }
 
     public function getStatusLabelAttribute(): string

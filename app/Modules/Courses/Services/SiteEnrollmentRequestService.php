@@ -8,6 +8,7 @@ use App\Modules\Courses\Models\Course;
 use App\Modules\Courses\Models\CourseClass;
 use App\Modules\Courses\Models\Enrollment;
 use App\Modules\Courses\Support\CourseClassPricing;
+use App\Modules\Courses\Support\EnrollmentCardToCardPayment;
 use App\Support\Notifications\InstructorModerationNotifier;
 use Illuminate\Validation\ValidationException;
 
@@ -40,25 +41,42 @@ class SiteEnrollmentRequestService
                 ]);
             }
 
-            $existing->update([
-                'status' => EnrollmentStatus::Pending,
-                'price_amount' => CourseClassPricing::chargeableAmount($courseClass),
-                'confirmed_at' => null,
-                'cancelled_at' => null,
-            ]);
+            $existing->update($this->pendingAttributes($courseClass));
 
-            $enrollment = $existing->fresh();
+            $enrollment = $existing->fresh() ?? $existing;
         } else {
             $enrollment = Enrollment::query()->create([
                 'course_class_id' => $courseClass->id,
                 'user_id' => $user->id,
-                'status' => EnrollmentStatus::Pending,
-                'price_amount' => CourseClassPricing::chargeableAmount($courseClass),
+                ...$this->pendingAttributes($courseClass),
             ]);
         }
 
-        InstructorModerationNotifier::enrollmentPendingForAdmin($enrollment);
+        if (! $enrollment->needsCardToCardPayment()) {
+            InstructorModerationNotifier::enrollmentPendingForAdmin($enrollment);
+        }
 
         return $enrollment;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function pendingAttributes(CourseClass $courseClass): array
+    {
+        $amount = CourseClassPricing::chargeableAmount($courseClass);
+        $needsPayment = $amount > 0;
+
+        return [
+            'status' => EnrollmentStatus::Pending,
+            'price_amount' => $amount,
+            'confirmed_at' => null,
+            'cancelled_at' => null,
+            'receipt_file_id' => null,
+            'payment_submitted_at' => null,
+            'reserved_until' => $needsPayment
+                ? now()->addMinutes(EnrollmentCardToCardPayment::windowMinutes())
+                : null,
+        ];
     }
 }

@@ -76,9 +76,10 @@ type Props = {
             profile_complete: boolean;
             profile_url: string;
             login_url: string | null;
-            state: 'guest' | 'none' | 'pending' | 'confirmed';
+            state: 'guest' | 'none' | 'pending' | 'awaiting_payment' | 'confirmed';
             course_class_id: number | null;
             student_dashboard_url: string | null;
+            payment_url: string | null;
             requestable_class_ids: number[];
         };
     };
@@ -415,9 +416,23 @@ export default function CourseShow({ course, structuredData }: Props) {
                                         </Link>
                                     </>
                                 )}
+                                {enrollment.state === 'awaiting_payment' && enrollment.payment_url && (
+                                    <>
+                                        <p className="rounded-xl bg-white/10 px-3 py-3 text-sm leading-relaxed">
+                                            برای تکمیل ثبت‌نام، مبلغ را کارت‌به‌کارت کنید و فیش را در مهلت مشخص‌شده
+                                            آپلود کنید.
+                                        </p>
+                                        <Link
+                                            href={enrollment.payment_url}
+                                            className="flex w-full items-center justify-center gap-2 rounded-xl bg-neutral-white px-4 py-3 text-sm font-extrabold text-primary shadow-md transition hover:bg-secondary hover:text-neutral-black"
+                                        >
+                                            ادامه پرداخت / آپلود فیش
+                                        </Link>
+                                    </>
+                                )}
                                 {enrollment.state === 'pending' && (
                                     <p className="rounded-xl bg-white/10 px-3 py-3 text-sm leading-relaxed">
-                                        درخواست ثبت‌نام شما در انتظار تأیید آموزش است.
+                                        فیش یا درخواست ثبت‌نام شما در انتظار تأیید آموزش است.
                                     </p>
                                 )}
                                 {enrollment.state === 'confirmed' && enrollment.student_dashboard_url && (
@@ -468,7 +483,7 @@ export default function CourseShow({ course, structuredData }: Props) {
                                                 disabled={enrollForm.processing || !enrollForm.data.course_class_id}
                                                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-neutral-white px-4 py-3 text-sm font-extrabold text-primary shadow-md transition hover:bg-secondary hover:text-neutral-black disabled:opacity-60"
                                             >
-                                                درخواست ثبت‌نام
+                                                ثبت‌نام و پرداخت
                                             </button>
                                         </form>
                                     )}

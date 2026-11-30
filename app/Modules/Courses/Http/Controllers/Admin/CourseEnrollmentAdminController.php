@@ -34,7 +34,7 @@ class CourseEnrollmentAdminController extends Controller
             : 25;
 
         $query = Enrollment::query()
-            ->with(['user', 'courseClass.course'])
+            ->with(['user', 'courseClass.course', 'receiptFile'])
             ->latest('id');
 
         if ($status !== 'all') {
@@ -55,21 +55,27 @@ class CourseEnrollmentAdminController extends Controller
             });
         }
 
-        $enrollments = $query->paginate($perPage)->withQueryString()->through(
-            fn (Enrollment $enrollment) => [
-                'id' => $enrollment->id,
-                'user_label' => trim(($enrollment->user?->name ?? '').' '.($enrollment->user?->family ?? '')),
-                'user_mobile' => $enrollment->user?->mobile,
-                'course_title' => $enrollment->courseClass?->course?->title,
-                'course_id' => $enrollment->courseClass?->course_id,
-                'class_name' => $enrollment->courseClass?->name,
-                'class_id' => $enrollment->course_class_id,
-                'status' => $enrollment->status?->value,
-                'status_label' => $enrollment->status?->label(),
-                'price_amount' => $enrollment->price_amount,
-                'created_at' => $enrollment->created_at?->toIso8601String(),
-            ],
-        );
+        $enrollments = $query
+            ->paginate($perPage)
+            ->withQueryString()
+            ->through(
+                fn (Enrollment $enrollment) => [
+                    'id' => $enrollment->id,
+                    'user_label' => trim(($enrollment->user?->name ?? '').' '.($enrollment->user?->family ?? '')),
+                    'user_mobile' => $enrollment->user?->mobile,
+                    'course_title' => $enrollment->courseClass?->course?->title,
+                    'course_id' => $enrollment->courseClass?->course_id,
+                    'class_name' => $enrollment->courseClass?->name,
+                    'class_id' => $enrollment->course_class_id,
+                    'status' => $enrollment->status?->value,
+                    'status_label' => $enrollment->status?->label(),
+                    'price_amount' => $enrollment->price_amount,
+                    'has_receipt' => filled($enrollment->receipt_file_id),
+                    'receipt_url' => $enrollment->receiptFile?->publicUrl() ?: null,
+                    'payment_submitted_at' => $enrollment->payment_submitted_at?->toIso8601String(),
+                    'created_at' => $enrollment->created_at?->toIso8601String(),
+                ],
+            );
 
         $actor = $request->user();
 
@@ -79,6 +85,7 @@ class CourseEnrollmentAdminController extends Controller
             'statusOptions' => AdminEnumOptions::fromEnum(EnrollmentStatus::class),
             'abilities' => [
                 'create' => $actor?->can('enrollments-create') ?? false,
+                'update' => $actor?->can('enrollments-update') ?? false,
             ],
         ]);
     }

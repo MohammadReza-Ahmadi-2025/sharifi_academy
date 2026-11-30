@@ -34,4 +34,23 @@ class EnrollmentPolicy
 
         return (int) $enrollment->user_id === (int) $user->id;
     }
+
+    /**
+     * صفحه پرداخت کارت‌به‌کارت و آپلود فیش.
+     */
+    public function pay(User $user, Enrollment $enrollment): bool
+    {
+        return (int) $enrollment->user_id === (int) $user->id
+            && $enrollment->isPending()
+            && $enrollment->needsCardToCardPayment();
+    }
+
+    /**
+     * ثبت فیش در مهلت پرداخت.
+     */
+    public function submitReceipt(User $user, Enrollment $enrollment): bool
+    {
+        return $this->pay($user, $enrollment)
+            && $enrollment->isAwaitingPayment();
+    }
 }

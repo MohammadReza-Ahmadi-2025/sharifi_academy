@@ -138,6 +138,27 @@ return [
             'autoload' => true,
             'default' => null,
         ],
+        'payment_card_number' => [
+            'type' => 'text',
+            'group' => 'contact',
+            'label' => 'شماره کارت (کارت‌به‌کارت ثبت‌نام)',
+            'autoload' => false,
+            'default' => null,
+        ],
+        'payment_card_holder' => [
+            'type' => 'text',
+            'group' => 'contact',
+            'label' => 'نام صاحب کارت',
+            'autoload' => false,
+            'default' => null,
+        ],
+        'payment_bank_name' => [
+            'type' => 'text',
+            'group' => 'contact',
+            'label' => 'نام بانک',
+            'autoload' => false,
+            'default' => null,
+        ],
 
         'seo_meta_title' => [
             'type' => 'text',

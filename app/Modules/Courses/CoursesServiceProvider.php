@@ -18,6 +18,13 @@ class CoursesServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([
+                \App\Modules\Courses\Console\ExpireUnpaidEnrollmentReservationsCommand::class,
+            ]);
+        }
+
         Gate::policy(Course::class, CoursePolicy::class);
         Gate::policy(Enrollment::class, EnrollmentPolicy::class);
         Gate::policy(ClassSession::class, ClassSessionPolicy::class);

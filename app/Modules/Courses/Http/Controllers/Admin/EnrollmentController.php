@@ -92,7 +92,7 @@ class EnrollmentController extends Controller
         $flashKey = $adobe?->status === 'revoke_failed' ? 'error' : 'success';
 
         return redirect()
-            ->route('admin.courses.classes.edit', [$course, $courseClass])
+            ->back(fallback: route('admin.courses.classes.edit', [$course, $courseClass]))
             ->with($flashKey, $flash);
     }
 

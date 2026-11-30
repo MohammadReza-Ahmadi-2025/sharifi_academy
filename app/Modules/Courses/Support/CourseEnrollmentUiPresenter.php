@@ -37,6 +37,7 @@ final class CourseEnrollmentUiPresenter
                 'state' => 'guest',
                 'course_class_id' => null,
                 'student_dashboard_url' => null,
+                'payment_url' => null,
                 'requestable_class_ids' => [],
             ];
         }
@@ -51,8 +52,18 @@ final class CourseEnrollmentUiPresenter
             ->latest('id')
             ->first();
 
+        if ($enrollment !== null && EnrollmentCardToCardPayment::isUnpaidExpired($enrollment)) {
+            $enrollment->forceFill([
+                'status' => EnrollmentStatus::Cancelled,
+                'cancelled_at' => now(),
+                'reserved_until' => null,
+            ])->save();
+            $enrollment = null;
+        }
+
         $state = match (true) {
             $enrollment?->isConfirmed() => 'confirmed',
+            $enrollment !== null && EnrollmentCardToCardPayment::isAwaitingPayment($enrollment) => 'awaiting_payment',
             $enrollment?->isPending() => 'pending',
             default => 'none',
         };
@@ -65,6 +76,9 @@ final class CourseEnrollmentUiPresenter
             'state' => $state,
             'course_class_id' => $enrollment?->course_class_id,
             'student_dashboard_url' => $state === 'confirmed' ? route('student.dashboard') : null,
+            'payment_url' => $state === 'awaiting_payment' && $enrollment !== null
+                ? route('enrollments.payment.show', $enrollment, absolute: false)
+                : null,
             'requestable_class_ids' => $state === 'none' ? $requestableClassIds : [],
         ];
     }

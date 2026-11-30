@@ -29,12 +29,17 @@ class AppServiceProvider extends ServiceProvider
             URL::forceScheme('https');
         }
 
-        Gate::before(function (?User $user, string $ability): ?bool {
-            if ($user !== null && $user->hasRole('super-admin')) {
-                return true;
+        Gate::before(function (?User $user, string $ability, mixed ...$arguments): ?bool {
+            if ($user === null || ! $user->hasRole('super-admin')) {
+                return null;
             }
 
-            return null;
+            // Bypass only permission checks (no model). Policy/ownership rules must still run.
+            if ($arguments !== []) {
+                return null;
+            }
+
+            return true;
         });
 
         Inertia::handleExceptionsUsing(function ($exceptionResponse) {
