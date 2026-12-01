@@ -128,6 +128,11 @@ class Enrollment extends Model
         return EnrollmentCardToCardPayment::requiresPayment($this);
     }
 
+    public function needsReceiptUpload(): bool
+    {
+        return EnrollmentCardToCardPayment::needsReceiptUpload($this);
+    }
+
     public function isAwaitingPayment(): bool
     {
         return EnrollmentCardToCardPayment::isAwaitingPayment($this);

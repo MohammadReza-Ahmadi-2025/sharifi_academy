@@ -82,9 +82,13 @@ final class CourseEnrollmentUiPresenter
             $enrollment = null;
         }
 
+        if ($enrollment !== null && EnrollmentCardToCardPayment::needsReceiptUpload($enrollment)) {
+            $enrollment = EnrollmentCardToCardPayment::ensurePaymentWindow($enrollment);
+        }
+
         $state = match (true) {
             $enrollment?->isConfirmed() => 'confirmed',
-            $enrollment !== null && EnrollmentCardToCardPayment::isAwaitingPayment($enrollment) => 'awaiting_payment',
+            $enrollment !== null && EnrollmentCardToCardPayment::needsReceiptUpload($enrollment) => 'awaiting_payment',
             $enrollment?->isPending() => 'pending',
             default => 'none',
         };

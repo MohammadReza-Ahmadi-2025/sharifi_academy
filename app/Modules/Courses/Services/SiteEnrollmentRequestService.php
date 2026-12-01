@@ -32,10 +32,24 @@ class SiteEnrollmentRequestService
             ->first();
 
         if ($existing !== null) {
-            if (in_array($existing->status, [
-                EnrollmentStatus::Pending,
-                EnrollmentStatus::Confirmed,
-            ], true)) {
+            if ($existing->status === EnrollmentStatus::Confirmed) {
+                throw ValidationException::withMessages([
+                    'course_class_id' => 'شما قبلاً برای این کلاس ثبت‌نام قطعی دارید.',
+                ]);
+            }
+
+            // Paid pending without receipt → reopen payment window instead of blocking.
+            if ($existing->status === EnrollmentStatus::Pending
+                && EnrollmentCardToCardPayment::needsReceiptUpload($existing)) {
+                $amount = CourseClassPricing::chargeableAmount($courseClass);
+                $existing->forceFill([
+                    'price_amount' => $amount > 0 ? $amount : $existing->price_amount,
+                ])->save();
+
+                return EnrollmentCardToCardPayment::ensurePaymentWindow($existing->fresh() ?? $existing);
+            }
+
+            if ($existing->status === EnrollmentStatus::Pending) {
                 throw ValidationException::withMessages([
                     'course_class_id' => 'شما قبلاً برای این کلاس درخواست داده‌اید.',
                 ]);
@@ -56,7 +70,9 @@ class SiteEnrollmentRequestService
             InstructorModerationNotifier::enrollmentPendingForAdmin($enrollment);
         }
 
-        return $enrollment;
+        return EnrollmentCardToCardPayment::needsReceiptUpload($enrollment)
+            ? EnrollmentCardToCardPayment::ensurePaymentWindow($enrollment)
+            : $enrollment;
     }
 
     /**

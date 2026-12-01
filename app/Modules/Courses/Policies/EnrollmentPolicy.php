@@ -51,6 +51,6 @@ class EnrollmentPolicy
     public function submitReceipt(User $user, Enrollment $enrollment): bool
     {
         return $this->pay($user, $enrollment)
-            && $enrollment->isAwaitingPayment();
+            && $enrollment->needsReceiptUpload();
     }
 }

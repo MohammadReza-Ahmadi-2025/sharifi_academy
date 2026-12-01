@@ -26,7 +26,7 @@ class CourseEnrollmentController extends Controller
 
         $enrollment = $enrollmentRequests->request($user, $courseClass);
 
-        if ($enrollment->isAwaitingPayment()) {
+        if ($enrollment->needsReceiptUpload() || $enrollment->isAwaitingPayment()) {
             return redirect()
                 ->route('enrollments.payment.show', $enrollment)
                 ->with('success', 'لطفاً مبلغ را کارت‌به‌کارت کنید و فیش را تا پایان مهلت آپلود کنید.');

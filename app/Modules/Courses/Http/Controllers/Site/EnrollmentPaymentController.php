@@ -25,28 +25,19 @@ class EnrollmentPaymentController extends Controller
 
         $enrollment->loadMissing(['courseClass.course', 'receiptFile', 'user']);
 
-        if (EnrollmentCardToCardPayment::isUnpaidExpired($enrollment)) {
-            $expireService->expire();
-            $enrollment->refresh();
-
-            $course = $enrollment->courseClass?->course;
-            if ($course !== null) {
-                return redirect()
-                    ->to(SiteSearchUrls::course($course))
-                    ->with('error', 'مهلت ۱۵ دقیقه‌ای پرداخت تمام شد. دوباره برای ثبت‌نام اقدام کنید.');
-            }
-
-            return redirect()
-                ->route('student.dashboard')
-                ->with('error', 'مهلت پرداخت تمام شد.');
-        }
-
         if ($enrollment->isAwaitingReview()) {
             $course = $enrollment->courseClass?->course;
 
             return redirect()
                 ->to($course !== null ? SiteSearchUrls::course($course) : route('student.dashboard'))
                 ->with('success', 'فیش شما دریافت شد و در انتظار تأیید آموزش است.');
+        }
+
+        // Renew timer if needed so user can reach the upload page again.
+        if (EnrollmentCardToCardPayment::needsReceiptUpload($enrollment)) {
+            $enrollment = EnrollmentCardToCardPayment::ensurePaymentWindow($enrollment);
+            $expireService->expire();
+            $enrollment->refresh();
         }
 
         $course = $enrollment->courseClass?->course;
@@ -89,6 +80,8 @@ class EnrollmentPaymentController extends Controller
         ExpireUnpaidEnrollmentReservationsService $expireService,
     ): RedirectResponse {
         $this->authorize('submitReceipt', $enrollment);
+
+        $enrollment = EnrollmentCardToCardPayment::ensurePaymentWindow($enrollment);
 
         if (EnrollmentCardToCardPayment::isUnpaidExpired($enrollment)) {
             $expireService->expire();

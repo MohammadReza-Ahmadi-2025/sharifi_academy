@@ -5,7 +5,9 @@ namespace App\Modules\Courses\Http\Requests\Site;
 use App\Modules\Courses\Enums\EnrollmentStatus;
 use App\Modules\Courses\Models\Course;
 use App\Modules\Courses\Models\CourseClass;
+use App\Modules\Courses\Models\Enrollment;
 use App\Modules\Courses\Services\SiteEnrollmentRequestService;
+use App\Modules\Courses\Support\EnrollmentCardToCardPayment;
 use App\Modules\Profile\Support\UserProfileCompleteness;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -93,16 +95,28 @@ class StoreSiteEnrollmentRequest extends FormRequest
                 return;
             }
 
-            $hasActive = $courseClass->enrollments()
+            $existing = Enrollment::query()
+                ->where('course_class_id', $courseClass->id)
                 ->where('user_id', $user->id)
                 ->whereIn('status', [
                     EnrollmentStatus::Pending->value,
                     EnrollmentStatus::Confirmed->value,
                 ])
-                ->exists();
+                ->first();
 
-            if ($hasActive) {
-                $validator->errors()->add('course_class_id', 'شما قبلاً برای این کلاس درخواست داده‌اید.');
+            if ($existing !== null) {
+                // Allow retry that reopens the payment/receipt page.
+                if ($existing->status === EnrollmentStatus::Pending
+                    && EnrollmentCardToCardPayment::needsReceiptUpload($existing)) {
+                    return;
+                }
+
+                $validator->errors()->add(
+                    'course_class_id',
+                    $existing->status === EnrollmentStatus::Confirmed
+                        ? 'شما قبلاً برای این کلاس ثبت‌نام قطعی دارید.'
+                        : 'شما قبلاً برای این کلاس درخواست داده‌اید.',
+                );
 
                 return;
             }

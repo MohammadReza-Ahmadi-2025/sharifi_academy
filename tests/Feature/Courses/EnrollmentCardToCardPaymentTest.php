@@ -159,6 +159,37 @@ class EnrollmentCardToCardPaymentTest extends TestCase
         $this->assertNull($enrollment->receipt_file_id);
     }
 
+    public function test_paid_pending_without_window_reopens_payment_page(): void
+    {
+        $student = User::where('mobile', '09120000003')->firstOrFail();
+        $this->ensureCompleteProfile($student);
+
+        [$course, $class] = $this->makePaidClass();
+
+        $enrollment = Enrollment::query()->create([
+            'course_class_id' => $class->id,
+            'user_id' => $student->id,
+            'status' => EnrollmentStatus::Pending,
+            'price_amount' => 2_000_000,
+            'reserved_until' => null,
+        ]);
+
+        $this->actingAs($student)
+            ->post("/courses/{$course->id}/{$course->slug}/enrollments", [
+                'course_class_id' => $class->id,
+            ])
+            ->assertRedirect(route('enrollments.payment.show', $enrollment));
+
+        $enrollment->refresh();
+        $this->assertNotNull($enrollment->reserved_until);
+        $this->assertTrue($enrollment->reserved_until->isFuture());
+
+        $this->actingAs($student)
+            ->get(route('enrollments.payment.show', $enrollment))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->component('Public/EnrollmentPayment'));
+    }
+
     public function test_expired_unpaid_enrollment_is_cancelled_by_command(): void
     {
         $student = User::where('mobile', '09120000003')->firstOrFail();

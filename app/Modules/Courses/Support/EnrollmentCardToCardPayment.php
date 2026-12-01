@@ -17,12 +17,20 @@ final class EnrollmentCardToCardPayment
         return (int) ($enrollment->price_amount ?? 0) > 0;
     }
 
-    public static function isAwaitingPayment(Enrollment $enrollment): bool
+    /**
+     * Paid enrollment that still must upload a receipt (regardless of timer).
+     */
+    public static function needsReceiptUpload(Enrollment $enrollment): bool
     {
         return $enrollment->isPending()
             && self::requiresPayment($enrollment)
             && blank($enrollment->receipt_file_id)
-            && blank($enrollment->payment_submitted_at)
+            && blank($enrollment->payment_submitted_at);
+    }
+
+    public static function isAwaitingPayment(Enrollment $enrollment): bool
+    {
+        return self::needsReceiptUpload($enrollment)
             && $enrollment->reserved_until !== null
             && $enrollment->reserved_until->isFuture();
     }
@@ -39,12 +47,29 @@ final class EnrollmentCardToCardPayment
 
     public static function isUnpaidExpired(Enrollment $enrollment): bool
     {
-        return $enrollment->isPending()
-            && self::requiresPayment($enrollment)
-            && blank($enrollment->receipt_file_id)
-            && blank($enrollment->payment_submitted_at)
+        return self::needsReceiptUpload($enrollment)
             && $enrollment->reserved_until !== null
             && $enrollment->reserved_until->isPast();
+    }
+
+    /**
+     * Start or renew the 15-minute upload window for unpaid paid enrollments.
+     */
+    public static function ensurePaymentWindow(Enrollment $enrollment): Enrollment
+    {
+        if (! self::needsReceiptUpload($enrollment)) {
+            return $enrollment;
+        }
+
+        if ($enrollment->reserved_until !== null && $enrollment->reserved_until->isFuture()) {
+            return $enrollment;
+        }
+
+        $enrollment->forceFill([
+            'reserved_until' => now()->addMinutes(self::windowMinutes()),
+        ])->save();
+
+        return $enrollment->fresh() ?? $enrollment;
     }
 
     /**
