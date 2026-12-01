@@ -102,10 +102,12 @@ class SiteEnrollmentRequestTest extends TestCase
         ]);
 
         $this->actingAs($student)
+            ->from("/courses/{$course->id}/{$course->slug}")
             ->post("/courses/{$course->id}/{$course->slug}/enrollments", [
                 'course_class_id' => $class->id,
             ])
-            ->assertNotFound();
+            ->assertRedirect("/courses/{$course->id}/{$course->slug}")
+            ->assertSessionHasErrors('course_class_id');
     }
 
     public function test_duplicate_pending_request_is_forbidden(): void
@@ -135,10 +137,12 @@ class SiteEnrollmentRequestTest extends TestCase
         ]);
 
         $this->actingAs($student)
+            ->from("/courses/{$course->id}/{$course->slug}")
             ->post("/courses/{$course->id}/{$course->slug}/enrollments", [
                 'course_class_id' => $class->id,
             ])
-            ->assertNotFound();
+            ->assertRedirect("/courses/{$course->id}/{$course->slug}")
+            ->assertSessionHasErrors('course_class_id');
     }
 
     public function test_enrollment_price_uses_percentage_discount(): void
@@ -207,7 +211,8 @@ class SiteEnrollmentRequestTest extends TestCase
             ->post("/courses/{$course->id}/{$course->slug}/enrollments", [
                 'course_class_id' => $class->id,
             ])
-            ->assertNotFound();
+            ->assertRedirect("/courses/{$course->id}/{$course->slug}")
+            ->assertSessionHasErrors('course_class_id');
 
         $this->assertDatabaseMissing('enrollments', [
             'course_class_id' => $class->id,

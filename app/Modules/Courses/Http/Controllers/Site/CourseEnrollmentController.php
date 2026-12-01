@@ -24,8 +24,6 @@ class CourseEnrollmentController extends Controller
 
         $courseClass = $request->courseClass();
 
-        $this->authorize('requestEnrollment', $courseClass);
-
         $enrollment = $enrollmentRequests->request($user, $courseClass);
 
         if ($enrollment->isAwaitingPayment()) {

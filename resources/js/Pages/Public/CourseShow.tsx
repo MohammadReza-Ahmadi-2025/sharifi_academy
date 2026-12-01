@@ -81,6 +81,7 @@ type Props = {
             student_dashboard_url: string | null;
             payment_url: string | null;
             requestable_class_ids: number[];
+            block_reason?: string | null;
         };
     };
     structuredData: {
@@ -405,8 +406,9 @@ export default function CourseShow({ course, structuredData }: Props) {
                                 )}
                                 {enrollment.authenticated && !enrollment.profile_complete && (
                                     <>
-                                        <p className="text-sm leading-relaxed opacity-90">
-                                            برای ثبت‌نام، نام، نام خانوادگی و شهر را در پروفایل تکمیل کنید.
+                                        <p className="rounded-xl bg-amber-400/20 px-3 py-3 text-sm font-semibold leading-relaxed text-amber-50">
+                                            {enrollment.block_reason
+                                                ?? 'برای ثبت‌نام، نام، نام خانوادگی و شهر را در پروفایل تکمیل کنید.'}
                                         </p>
                                         <Link
                                             href={enrollment.profile_url}
@@ -476,7 +478,9 @@ export default function CourseShow({ course, structuredData }: Props) {
                                                 </label>
                                             )}
                                             {enrollForm.errors.course_class_id && (
-                                                <p className="text-xs text-red-200">{enrollForm.errors.course_class_id}</p>
+                                                <p className="rounded-xl bg-rose-500/25 px-3 py-2 text-sm font-semibold text-rose-50">
+                                                    {enrollForm.errors.course_class_id}
+                                                </p>
                                             )}
                                             <button
                                                 type="submit"
@@ -490,8 +494,9 @@ export default function CourseShow({ course, structuredData }: Props) {
                                 {enrollment.state === 'none' &&
                                     enrollment.profile_complete &&
                                     requestableIds.length === 0 && (
-                                        <p className="text-sm leading-relaxed opacity-90">
-                                            در حال حاضر کلاسی برای ثبت‌نام آنلاین باز نیست. با پشتیبانی آموزش تماس بگیرید.
+                                        <p className="rounded-xl bg-amber-400/20 px-3 py-3 text-sm font-semibold leading-relaxed text-amber-50">
+                                            {enrollment.block_reason
+                                                ?? 'در حال حاضر کلاسی برای ثبت‌نام آنلاین باز نیست. با پشتیبانی آموزش تماس بگیرید.'}
                                         </p>
                                     )}
                                 {contactHref ? (
