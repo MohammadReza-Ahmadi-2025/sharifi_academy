@@ -1,6 +1,7 @@
 import { SiteDefaultHead } from '@/Components/Site/SiteDefaultHead';
 import AppLayout from '@/Layouts/AppLayout';
 import { formatPersianDateTime } from '@/lib/format-persian-datetime';
+import { toWesternDigits } from '@/lib/utils';
 import { router, useForm } from '@inertiajs/react';
 import { Clock3, Copy, CreditCard, Upload } from 'lucide-react';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
@@ -80,24 +81,31 @@ export default function EnrollmentPayment({ enrollment, payment, window_minutes,
         router.reload({ only: ['enrollment', 'payment'] });
     }, [secondsLeft]);
 
-    const cardDisplay = useMemo(() => {
+    const cardDigits = useMemo(() => {
         if (!payment.card_number) {
+            return '';
+        }
+
+        return toWesternDigits(payment.card_number).replace(/\D/g, '');
+    }, [payment.card_number]);
+
+    const cardDisplay = useMemo(() => {
+        if (cardDigits === '') {
             return null;
         }
 
-        const digits = payment.card_number.replace(/\D/g, '');
-        const grouped = digits.replace(/(\d{4})(?=\d)/g, '$1-');
+        const grouped = cardDigits.replace(/(\d{4})(?=\d)/g, '$1-');
 
         return toPersianDigits(grouped);
-    }, [payment.card_number]);
+    }, [cardDigits]);
 
     const copyCard = async () => {
-        if (!payment.card_number) {
+        if (cardDigits === '') {
             return;
         }
 
         try {
-            await navigator.clipboard.writeText(payment.card_number.replace(/\D/g, ''));
+            await navigator.clipboard.writeText(cardDigits);
             setCopied(true);
             window.setTimeout(() => setCopied(false), 2000);
         } catch {

@@ -3,6 +3,7 @@
 namespace App\Modules\Settings\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Courses\Support\EnrollmentCardToCardPayment;
 use App\Modules\Settings\Http\Requests\Admin\UpdateSiteSettingRequest;
 use App\Modules\Settings\Models\SiteSetting;
 use App\Modules\Settings\Support\SiteSettingDefinitions;
@@ -98,6 +99,10 @@ class SiteSettingController extends Controller
             $value = $request->boolean('value') ? '1' : '0';
         } else {
             $value = SiteSetting::serializeValue($value, $type);
+
+            if ($siteSetting->key === 'payment_card_number') {
+                $value = EnrollmentCardToCardPayment::normalizeCardNumber(is_string($value) ? $value : null);
+            }
         }
 
         $siteSetting->update([

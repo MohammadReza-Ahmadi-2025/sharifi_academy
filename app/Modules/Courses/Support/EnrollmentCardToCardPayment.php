@@ -2,6 +2,7 @@
 
 namespace App\Modules\Courses\Support;
 
+use App\Modules\Auth\Support\MobileNormalizer;
 use App\Modules\Courses\Models\Enrollment;
 use App\Modules\Settings\Services\SiteSettingsService;
 
@@ -79,10 +80,12 @@ final class EnrollmentCardToCardPayment
     {
         $settings ??= app(SiteSettingsService::class);
 
+        $rawNumber = filled($settings->get('payment_card_number'))
+            ? trim((string) $settings->get('payment_card_number'))
+            : null;
+
         return [
-            'card_number' => filled($settings->get('payment_card_number'))
-                ? trim((string) $settings->get('payment_card_number'))
-                : null,
+            'card_number' => self::normalizeCardNumber($rawNumber),
             'card_holder' => filled($settings->get('payment_card_holder'))
                 ? trim((string) $settings->get('payment_card_holder'))
                 : null,
@@ -90,5 +93,16 @@ final class EnrollmentCardToCardPayment
                 ? trim((string) $settings->get('payment_bank_name'))
                 : null,
         ];
+    }
+
+    public static function normalizeCardNumber(?string $value): ?string
+    {
+        if ($value === null || trim($value) === '') {
+            return null;
+        }
+
+        $digits = MobileNormalizer::normalize($value);
+
+        return $digits !== '' ? $digits : null;
     }
 }
