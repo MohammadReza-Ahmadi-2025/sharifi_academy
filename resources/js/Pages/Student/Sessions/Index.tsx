@@ -1,4 +1,4 @@
-import { SessionActions } from '@/Components/Student/SessionActions';
+import { SessionActions, type SessionVideoPlayerPayload } from '@/Components/Student/SessionActions';
 import StudentLayout from '@/Layouts/StudentLayout';
 import { formatPersianDateTime } from '@/lib/format-persian-datetime';
 import { Head, Link } from '@inertiajs/react';
@@ -17,6 +17,7 @@ type SessionRow = {
     join_hint: string | null;
     adobe_login_hint: string | null;
     adobe_connect_url: string | null;
+    video_player?: SessionVideoPlayerPayload | null;
     recordings: { id: number; name: string; playback_url: string; download_url: string | null }[];
 };
 

@@ -12,6 +12,7 @@ type SessionData = {
     title: string;
     description: string;
     video_url?: string;
+    video_embed?: string;
     status: string;
     scheduled_start_at: string;
     scheduled_end_at: string;
@@ -117,22 +118,42 @@ export function SessionFormFields({
                         />
                     </FormField>
                     {showVideoUrl ? (
-                        <FormField
-                            label="لینک ویدیو / پخش زنده"
-                            htmlFor="session-video-url"
-                            className="md:col-span-2"
-                            error={errors.video_url}
-                        >
-                            <AdminInput
-                                id="session-video-url"
-                                dir="ltr"
-                                className="text-left font-mono"
-                                placeholder="https://..."
-                                value={data.video_url ?? ''}
-                                disabled={processing}
-                                onChange={(e) => onChange('video_url', e.target.value)}
-                            />
-                        </FormField>
+                        <>
+                            <FormField
+                                label="لینک ویدیو / پخش زنده"
+                                htmlFor="session-video-url"
+                                className="md:col-span-2"
+                                error={errors.video_url}
+                                hint="می‌توانید لینک مستقیم ویدیو (MP4/WebM)، لینک آپارات/یوتیوب یا هر لینک خارجی وارد کنید."
+                            >
+                                <AdminInput
+                                    id="session-video-url"
+                                    dir="ltr"
+                                    className="text-left font-mono"
+                                    placeholder="https://..."
+                                    value={data.video_url ?? ''}
+                                    disabled={processing}
+                                    onChange={(e) => onChange('video_url', e.target.value)}
+                                />
+                            </FormField>
+                            <FormField
+                                label="کد Embed ویدیو (iframe یا video)"
+                                htmlFor="session-video-embed"
+                                className="md:col-span-2"
+                                error={errors.video_embed}
+                                hint="اختیاری — می‌توانید کد <iframe> (مثلاً آپارات یا ابرآروان) یا تگ <video> را اینجا قرار دهید تا ویدیو مستقیم در پنل دانشجو پخش شود."
+                            >
+                                <Textarea
+                                    id="session-video-embed"
+                                    dir="ltr"
+                                    className="min-h-24 text-left font-mono text-xs"
+                                    placeholder='<iframe src="https://..." allowfullscreen></iframe>'
+                                    value={data.video_embed ?? ''}
+                                    disabled={processing}
+                                    onChange={(e) => onChange('video_embed', e.target.value)}
+                                />
+                            </FormField>
+                        </>
                     ) : null}
                 </div>
             </Card>

@@ -1,4 +1,4 @@
-import { enrollmentStatusClass, SessionActions } from '@/Components/Student/SessionActions';
+import { enrollmentStatusClass, SessionActions, type SessionVideoPlayerPayload } from '@/Components/Student/SessionActions';
 import StudentLayout from '@/Layouts/StudentLayout';
 import { formatPersianDateTime } from '@/lib/format-persian-datetime';
 import { cn } from '@/lib/utils';
@@ -29,6 +29,7 @@ type UpcomingSession = {
     join_hint: string | null;
     adobe_login_hint: string | null;
     adobe_connect_url: string | null;
+    video_player?: SessionVideoPlayerPayload | null;
     recordings: { id: number; name: string; playback_url: string; download_url: string | null }[];
 };
 

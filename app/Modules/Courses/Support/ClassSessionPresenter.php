@@ -46,6 +46,7 @@ class ClassSessionPresenter
             'title' => $session->title,
             'description' => $session->description,
             'video_url' => $session->video_url,
+            'video_embed' => $session->video_embed,
             'status' => $session->status?->value,
             'scheduled_start_at' => $session->scheduled_start_at?->format('Y-m-d\TH:i'),
             'scheduled_end_at' => $session->scheduled_end_at?->format('Y-m-d\TH:i'),

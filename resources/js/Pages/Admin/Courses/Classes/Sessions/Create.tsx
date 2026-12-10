@@ -22,6 +22,7 @@ export default function SessionsCreate({ routePrefix, course, courseClass, statu
         scheduled_end_at: '',
         timezone: 'Asia/Tehran',
         video_url: '',
+        video_embed: '',
     });
     const base = `${routePrefix}/courses/${course.id}/classes/${courseClass.id}/sessions`;
     const showVideoUrl = courseClass.online_platform === 'video_link';

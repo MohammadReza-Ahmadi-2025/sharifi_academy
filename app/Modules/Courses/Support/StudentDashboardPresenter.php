@@ -218,6 +218,10 @@ final class StudentDashboardPresenter
             ? collect()
             : ($session->adobeRecordings ?? collect());
 
+        $videoPlayer = $includeJoin && $courseClassModel !== null && $courseClassModel->usesVideoLink()
+            ? SessionVideoPlayer::resolve($session)
+            : null;
+
         return [
             'id' => $session->id,
             'title' => (string) $session->title,
@@ -229,6 +233,7 @@ final class StudentDashboardPresenter
             'join_hint' => $joinHint,
             'adobe_login_hint' => $adobeLoginHint,
             'adobe_connect_url' => $internalJoinUrl,
+            'video_player' => $videoPlayer,
             'recordings' => $recordings
                 ->map(fn ($recording) => [
                     'id' => $recording->id,

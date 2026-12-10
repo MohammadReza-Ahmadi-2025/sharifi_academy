@@ -12,8 +12,13 @@ final class ClassSessionJoinUrl
     {
         if ($courseClass->usesVideoLink()) {
             $url = trim((string) $session->video_url);
+            if ($url !== '') {
+                return $url;
+            }
 
-            return $url !== '' ? $url : null;
+            $player = SessionVideoPlayer::resolve($session);
+
+            return $player['src'] ?? null;
         }
 
         return AdobeConnectJoinUrl::forSession($session, $courseClass);

@@ -47,6 +47,7 @@ export default function SessionsEdit({ routePrefix, course, courseClass, session
         cancelled_at: String(session.cancelled_at ?? ''),
         cancellation_reason: String(session.cancellation_reason ?? ''),
         video_url: String(session.video_url ?? ''),
+        video_embed: String(session.video_embed ?? ''),
     });
     const showVideoUrl = courseClass.online_platform === 'video_link';
     const showAdobePanels = courseClass.online_platform !== 'video_link';

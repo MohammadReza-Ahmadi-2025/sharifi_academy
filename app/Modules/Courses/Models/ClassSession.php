@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'title',
     'description',
     'video_url',
+    'video_embed',
     'status',
     'scheduled_start_at',
     'scheduled_end_at',
