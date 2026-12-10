@@ -40,6 +40,12 @@ class SessionJoinController extends Controller
             return redirect()->away($target);
         }
 
+        $urlPath = AdobeConnectJoinUrl::urlPathForSession($classSession, $courseClass);
+        abort_if($urlPath === null, 404, 'اتاق Adobe Connect برای این کلاس تنظیم نشده است.');
+
+        $credentials = AdobeConnectUserCredentials::forUser($user);
+        abort_if($credentials === null, 422, 'شماره موبایل حساب شما برای ورود به Adobe Connect معتبر نیست.');
+
         $enrollment = Enrollment::query()
             ->confirmed()
             ->where('user_id', $user->id)
@@ -47,14 +53,13 @@ class SessionJoinController extends Controller
             ->first();
 
         if ($enrollment !== null) {
-            $adobeEnrollmentSync->sync($enrollment);
+            $syncResult = $adobeEnrollmentSync->sync($enrollment);
+            if ($syncResult->status === 'failed') {
+                return redirect()
+                    ->back(fallback: route('student.dashboard'))
+                    ->with('error', 'همگام‌سازی دسترسی شما با Adobe Connect ناموفق بود. لطفاً چند لحظه دیگر دوباره تلاش کنید.');
+            }
         }
-
-        $urlPath = AdobeConnectJoinUrl::urlPathForSession($classSession, $courseClass);
-        abort_if($urlPath === null, 404, 'اتاق Adobe Connect برای این کلاس تنظیم نشده است.');
-
-        $credentials = AdobeConnectUserCredentials::forUser($user);
-        abort_if($credentials === null, 422, 'شماره موبایل حساب شما برای ورود به Adobe Connect معتبر نیست.');
 
         $target = $adobeUrls->meetingJoinUrlWithCredentials(
             $urlPath,

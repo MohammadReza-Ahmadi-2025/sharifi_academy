@@ -28,13 +28,18 @@ class ClassJoinController extends Controller
 
         abort_if($courseClass->usesVideoLink(), 404, 'برای ورود به کلاس ویدیویی یک جلسه با لینک بسازید.');
 
-        $instructorAdobeSync->syncUser($courseClass, $user);
-
         $urlPath = AdobeConnectJoinUrl::urlPathForClass($courseClass);
         abort_if($urlPath === null, 404, 'اتاق Adobe Connect برای این کلاس تنظیم نشده است.');
 
         $credentials = AdobeConnectUserCredentials::forUser($user);
         abort_if($credentials === null, 422, 'شماره موبایل حساب شما برای ورود به Adobe Connect معتبر نیست.');
+
+        $syncOutcome = $instructorAdobeSync->syncUser($courseClass, $user);
+        if ($syncOutcome['status'] === 'failed') {
+            return redirect()
+                ->back(fallback: route('instructor.dashboard'))
+                ->with('error', 'اتصال به Adobe Connect ناموفق بود: '.($syncOutcome['error'] ?? 'خطای نامشخص'));
+        }
 
         return redirect()->away($adobeUrls->meetingJoinUrlWithCredentials(
             $urlPath,

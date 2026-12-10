@@ -77,9 +77,12 @@ class AdobeConnectXmlClient
 
         $this->parseResponse($loginResponse, 'login');
 
-        $postSession = $this->commonInfoSession($preSession !== '' ? $preSession : $this->extractBreezeSession($loginResponse));
+        $loginSession = $this->extractBreezeSession($loginResponse);
+        $candidateSession = $loginSession !== '' ? $loginSession : $preSession;
+
+        $postSession = $this->commonInfoSession($candidateSession);
         if ($postSession === '') {
-            $postSession = $this->extractBreezeSession($loginResponse);
+            $postSession = $candidateSession;
         }
 
         if ($postSession === '') {

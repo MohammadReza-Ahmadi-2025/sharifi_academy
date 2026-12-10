@@ -123,6 +123,44 @@ XML);
             ->assertNotFound();
     }
 
+    public function test_instructor_join_redirects_back_with_error_when_adobe_sync_fails(): void
+    {
+        Http::fake(function ($request) {
+            $url = $request->url();
+            if (($auth = $this->adobeAuthResponse($url)) !== null) {
+                return $auth;
+            }
+
+            return Http::response('<?xml version="1.0"?><results><status code="no-access"/></results>', 200);
+        });
+
+        $instructor = User::where('mobile', '09120000002')->firstOrFail();
+        [$class, $session] = $this->makeClassWithSession();
+
+        ClassInstructor::query()->create([
+            'course_class_id' => $class->id,
+            'user_id' => $instructor->id,
+            'role' => ClassInstructorRole::Lead,
+            'is_primary' => true,
+        ]);
+
+        AdobeRoom::query()->create([
+            'course_class_id' => $class->id,
+            'class_session_id' => $session->id,
+            'sco_id' => 'sco-inst-fail',
+            'url_path' => '/instructor-fail/',
+            'meeting_url' => '',
+            'access_type' => AdobeRoomAccessType::Protected,
+            'status' => AdobeRoomStatus::Active,
+        ]);
+
+        $this->actingAs($instructor)
+            ->from('/instructor')
+            ->get("/instructor/classes/{$class->id}/sessions/{$session->id}/join")
+            ->assertRedirect('/instructor')
+            ->assertSessionHas('error');
+    }
+
     /**
      * @return array{0: CourseClass, 1: ClassSession}
      */

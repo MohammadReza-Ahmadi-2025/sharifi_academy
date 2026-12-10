@@ -97,11 +97,15 @@ class AdobeConnectApi
             return false;
         }
 
-        $json = json_encode($xml);
+        $sco = $xml->sco ?? null;
+        if ($sco === null) {
+            return false;
+        }
 
-        return is_string($json)
-            && str_contains($json, 'enhanced-av')
-            && str_contains($json, 'true');
+        $nodeValue = strtolower(trim((string) ($sco->{'enhanced-av'} ?? '')));
+        $attrValue = strtolower(trim((string) ($sco['enhanced-av'] ?? '')));
+
+        return $nodeValue === 'true' || $attrValue === 'true';
     }
 
     /**
@@ -119,8 +123,8 @@ class AdobeConnectApi
             'type' => 'meeting',
             'name' => $name,
             'folder-id' => $folderId,
-            'date-begin' => $begin->format('Y-m-d\TH:i'),
-            'date-end' => $end->format('Y-m-d\TH:i'),
+            'date-begin' => $begin->format(\DateTimeInterface::ATOM),
+            'date-end' => $end->format(\DateTimeInterface::ATOM),
             'lang' => 'en',
         ];
 
@@ -318,8 +322,13 @@ class AdobeConnectApi
         $this->grantMeetingPermission($meetingScoId, $principalId, 'remove');
     }
 
+    public function denyMeetingPublicAccess(string $meetingScoId): void
+    {
+        $this->grantMeetingPermission($meetingScoId, 'public-access', 'denied');
+    }
+
     /**
-     * @param  'view'|'host'|'mini-host'|'remove'  $permission
+     * @param  'view'|'host'|'mini-host'|'remove'|'denied'|'view-hidden'  $permission
      */
     public function grantMeetingPermission(string $meetingScoId, string $principalId, string $permission = 'view'): void
     {

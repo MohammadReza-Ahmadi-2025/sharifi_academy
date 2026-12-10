@@ -30,6 +30,7 @@ class CoursePolicy
 
     public function delete(User $user, Course $course): bool
     {
-        return $user->can('courses-delete') && CourseOwnership::canManage($user, $course);
+        return $user->can('courses-delete')
+            && (CourseOwnership::managesAllCourses($user) || CourseOwnership::owns($user, $course));
     }
 }

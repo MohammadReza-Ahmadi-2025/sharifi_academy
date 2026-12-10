@@ -327,6 +327,175 @@ XML);
         $this->assertSame('111001', $user->adobe_connect_principal_id);
     }
 
+    public function test_replacing_class_instructor_revokes_previous_instructor_and_grants_new_instructor(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $admin = User::where('mobile', '09120000001')->firstOrFail();
+        $oldInstructor = User::where('mobile', '09120000002')->firstOrFail();
+        $oldInstructor->forceFill(['adobe_connect_principal_id' => '444111'])->save();
+
+        $newInstructor = User::factory()->create([
+            'name' => 'استاد',
+            'family' => 'جدید',
+            'mobile' => '09128887766',
+        ]);
+        $newInstructor->assignRole('instructor');
+
+        Http::fake(function ($request) {
+            $url = $request->url();
+            if ($auth = $this->adobeAuthResponse($url)) {
+                return $auth;
+            }
+
+            if (str_contains($url, 'action=principal-list')) {
+                if (str_contains($url, '09128887766')) {
+                    return Http::response(<<<'XML'
+<?xml version="1.0"?><results><status code="ok"/>
+  <principal-list><principal principal-id="444222"><login>09128887766</login></principal></principal-list>
+</results>
+XML);
+                }
+
+                return Http::response(<<<'XML'
+<?xml version="1.0"?><results><status code="ok"/>
+  <principal-list><principal principal-id="5151"><login>09120000001</login></principal></principal-list>
+</results>
+XML);
+            }
+
+            if (str_contains($url, 'action=principal-update') || str_contains($url, 'action=permissions-update')) {
+                return Http::response('<?xml version="1.0"?><results><status code="ok"/></results>');
+            }
+
+            return Http::response('<?xml version="1.0"?><results><status code="ok"/></results>');
+        });
+
+        $course = Course::query()->create([
+            'title' => 'Instructor Swap',
+            'slug' => 'instructor-swap-adobe',
+            'status' => CourseStatus::Published,
+            'created_by' => $admin->id,
+        ]);
+
+        $class = CourseClass::query()->create([
+            'course_id' => $course->id,
+            'name' => 'کلاس تست',
+            'code' => 'SWAP1',
+            'status' => CourseClassStatus::Upcoming,
+            'delivery_type' => CourseClassDeliveryType::Online,
+            'online_platform' => CourseClassOnlinePlatform::AdobeConnect,
+            'price' => 0,
+        ]);
+
+        AdobeRoom::query()->create([
+            'course_class_id' => $class->id,
+            'sco_id' => '9911',
+            'url_path' => '/swap-room/',
+            'meeting_url' => 'https://connect.test/swap-room/',
+            'access_type' => AdobeRoomAccessType::Protected,
+            'status' => AdobeRoomStatus::Active,
+        ]);
+
+        ClassInstructor::query()->create([
+            'course_class_id' => $class->id,
+            'user_id' => $oldInstructor->id,
+            'role' => ClassInstructorRole::Lead,
+            'is_primary' => true,
+        ]);
+
+        $this->actingAs($admin)
+            ->put("/admin/courses/{$course->id}/classes/{$class->id}", [
+                'name' => 'کلاس تست',
+                'code' => 'SWAP1',
+                'status' => CourseClassStatus::Upcoming->value,
+                'delivery_type' => CourseClassDeliveryType::Online->value,
+                'online_platform' => CourseClassOnlinePlatform::AdobeConnect->value,
+                'price' => 0,
+                'is_public' => false,
+                'instructors' => [
+                    [
+                        'user_id' => $newInstructor->id,
+                        'role' => ClassInstructorRole::Lead->value,
+                        'is_primary' => true,
+                    ],
+                ],
+            ])
+            ->assertRedirect();
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'permission-id=remove')
+            && str_contains($request->url(), 'principal-id=444111')
+            && str_contains($request->url(), 'acl-id=9911'));
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'permission-id=host')
+            && str_contains($request->url(), 'principal-id=444222')
+            && str_contains($request->url(), 'acl-id=9911'));
+    }
+
+    public function test_in_person_class_does_not_use_adobe_connect(): void
+    {
+        $course = Course::query()->create([
+            'title' => 'In Person',
+            'slug' => 'in-person-no-adobe',
+            'status' => CourseStatus::Published,
+        ]);
+
+        $class = CourseClass::query()->create([
+            'course_id' => $course->id,
+            'name' => 'حضوری',
+            'code' => 'INP1',
+            'status' => CourseClassStatus::Upcoming,
+            'delivery_type' => CourseClassDeliveryType::InPerson,
+            'online_platform' => CourseClassOnlinePlatform::AdobeConnect,
+        ]);
+
+        $this->assertFalse($class->usesAdobeConnect());
+
+        $stats = app(SyncAdobeConnectClassInstructorsService::class)->sync($class);
+        $this->assertSame(0, $stats['failed']);
+        $this->assertSame(0, $stats['created']);
+    }
+
+    public function test_login_prefers_rotated_breezesession_cookie_from_login_response(): void
+    {
+        $seenSecondCommonInfoSession = null;
+
+        Http::fake(function ($request) use (&$seenSecondCommonInfoSession) {
+            $url = $request->url();
+            if (str_contains($url, 'action=common-info')) {
+                if (str_contains($url, 'session=')) {
+                    parse_str((string) parse_url($url, PHP_URL_QUERY), $params);
+                    $seenSecondCommonInfoSession = $params['session'] ?? null;
+
+                    return Http::response(
+                        '<?xml version="1.0"?><results><status code="ok"/><cookie>rotated-session</cookie></results>',
+                    );
+                }
+
+                return Http::response(
+                    '<?xml version="1.0"?><results><status code="ok"/><cookie>pre-login-session</cookie></results>',
+                );
+            }
+
+            if (str_contains($url, 'action=login')) {
+                return Http::response(
+                    '<?xml version="1.0"?><results><status code="ok"/></results>',
+                    200,
+                    ['Set-Cookie' => 'BREEZESESSION=rotated-session; Path=/'],
+                );
+            }
+
+            if (str_contains($url, 'action=principal-list')) {
+                return Http::response('<?xml version="1.0"?><results><status code="ok"/><principal-list/></results>');
+            }
+
+            return Http::response('<?xml version="1.0"?><results><status code="ok"/></results>');
+        });
+
+        app(\App\Modules\AdobeConnect\Services\AdobeConnectApi::class)->findPrincipalIdByLogin('09120000001');
+
+        $this->assertSame('rotated-session', $seenSecondCommonInfoSession);
+    }
+
     private function fakeAdobeUserCreate(string $login, string $principalId): void
     {
         Http::fake(function ($request) use ($login, $principalId) {

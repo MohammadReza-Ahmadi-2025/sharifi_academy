@@ -11,6 +11,7 @@ use App\Modules\Courses\Enums\CourseClassDeliveryType;
 use App\Modules\Courses\Enums\CourseClassOnlinePlatform;
 use App\Modules\Courses\Models\CourseClass;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -52,6 +53,16 @@ class ProvisionCourseClassAdobeMeetingService
             }
 
             $created = $this->api->createMeeting($name, $begin, $end);
+        }
+
+        try {
+            $this->api->denyMeetingPublicAccess($created['sco_id']);
+        } catch (Throwable $exception) {
+            Log::warning('Adobe Connect failed to set public-access=denied on new meeting', [
+                'course_class_id' => $courseClass->id,
+                'sco_id' => $created['sco_id'],
+                'message' => $exception->getMessage(),
+            ]);
         }
 
         $urlPath = trim($created['url_path']);

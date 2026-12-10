@@ -38,13 +38,25 @@ class DashboardController extends Controller
 
         $attendance = SessionAttendanceDashboardPresenter::summary($user);
 
+        $classesTotal = $courseIds->isEmpty()
+            ? 0
+            : CourseClass::query()
+                ->whereIn('course_id', $courseIds)
+                ->when(
+                    ! CourseOwnership::managesAllCourses($user),
+                    fn ($query) => $query->where(function ($scoped) use ($user): void {
+                        $scoped
+                            ->whereHas('course', fn ($courseQuery) => $courseQuery->where('created_by', $user->id))
+                            ->orWhereHas('instructors', fn ($instructorQuery) => $instructorQuery->where('users.id', $user->id));
+                    }),
+                )
+                ->count();
+
         $stats = [
             'courses_total' => $courseIds->count(),
             'courses_published' => (clone $ownedQuery)->where('status', CourseStatus::Published)->count(),
             'courses_draft' => (clone $ownedQuery)->where('status', CourseStatus::Draft)->count(),
-            'classes_total' => $courseIds->isEmpty()
-                ? 0
-                : CourseClass::query()->whereIn('course_id', $courseIds)->count(),
+            'classes_total' => $classesTotal,
             'attendance_rate' => $attendance['attendance_rate'],
             'attendance_present' => $attendance['present_count'],
             'attendance_absent' => $attendance['absent_count'],

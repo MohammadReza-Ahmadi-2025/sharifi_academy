@@ -35,9 +35,19 @@ class AdobeRoomController extends Controller
         ]);
 
         $message = 'اتاق ادوبی کلاس ثبت شد.';
+        $freshClass = $courseClass->fresh() ?? $courseClass;
+        $instructorStats = $instructorAdobeSync->sync($freshClass);
+        $syncedInstructors = $instructorStats['linked'] + $instructorStats['created'];
+        if ($syncedInstructors > 0) {
+            $message .= " {$syncedInstructors} استاد به عنوان Host روی اتاق ست شد.";
+        }
+        if ($instructorStats['failed'] > 0) {
+            $message .= " {$instructorStats['failed']} استاد روی اتاق Host نشد.";
+        }
+
         $actor = $request->user();
-        if ($actor !== null) {
-            $outcome = $instructorAdobeSync->syncUser($courseClass->fresh() ?? $courseClass, $actor);
+        if ($actor !== null && ! $freshClass->isTaughtBy($actor)) {
+            $outcome = $instructorAdobeSync->syncUser($freshClass, $actor);
             if (in_array($outcome['status'], ['linked', 'created'], true)) {
                 $message .= ' دسترسی Host برای شما روی اتاق ست شد.';
             }
@@ -54,6 +64,7 @@ class AdobeRoomController extends Controller
         CourseClass $courseClass,
         ClassSession $classSession,
         AdobeRoomPayloadFactory $payloadFactory,
+        SyncAdobeConnectClassInstructorsService $instructorAdobeSync,
     ): RedirectResponse {
         $courseClass = $this->courseClassOrFail($course, $courseClass->id);
         $session = $this->classSessionOrFail($course, $courseClass, $classSession->id);
@@ -65,9 +76,25 @@ class AdobeRoomController extends Controller
             'class_session_id' => $session->id,
         ]);
 
+        $message = 'اتاق ادوبی جلسه ثبت شد.';
+        $freshClass = $courseClass->fresh() ?? $courseClass;
+        $instructorStats = $instructorAdobeSync->sync($freshClass);
+        $syncedInstructors = $instructorStats['linked'] + $instructorStats['created'];
+        if ($syncedInstructors > 0) {
+            $message .= " {$syncedInstructors} استاد به عنوان Host روی اتاق ست شد.";
+        }
+
+        $actor = $request->user();
+        if ($actor !== null && ! $freshClass->isTaughtBy($actor)) {
+            $outcome = $instructorAdobeSync->syncUser($freshClass, $actor);
+            if (in_array($outcome['status'], ['linked', 'created'], true)) {
+                $message .= ' دسترسی Host برای شما روی اتاق ست شد.';
+            }
+        }
+
         return redirect()
             ->route($this->nestedCourseRoutePrefix($request).'.courses.classes.sessions.edit', [$course, $courseClass, $session])
-            ->with('success', 'اتاق ادوبی جلسه ثبت شد.');
+            ->with('success', $message);
     }
 
     public function destroyForClass(

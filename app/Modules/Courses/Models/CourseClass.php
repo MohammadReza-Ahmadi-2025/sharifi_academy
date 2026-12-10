@@ -151,7 +151,13 @@ class CourseClass extends Model
 
     public function usesAdobeConnect(): bool
     {
-        return ! $this->usesVideoLink();
+        if ($this->usesVideoLink()) {
+            return false;
+        }
+
+        $delivery = $this->delivery_type ?? CourseClassDeliveryType::Online;
+
+        return in_array($delivery, [CourseClassDeliveryType::Online, CourseClassDeliveryType::Hybrid], true);
     }
 
     /**

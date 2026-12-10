@@ -40,13 +40,14 @@ class CourseClassController extends Controller
         abort_unless($request->user()?->can('course-classes-index'), 403);
         $this->authorizeManagedCourse($request, $course);
 
-        $classes = $course->courseClasses()
+        $actor = $request->user();
+        abort_if($actor === null, 403);
+
+        $classes = CourseOwnership::scopeClassesForManager($course->courseClasses()->getQuery(), $actor, $course)
             ->withCount(['classSessions', 'enrollments'])
             ->orderBy('name')
             ->get()
             ->map(fn (CourseClass $class) => CourseClassPresenter::forList($class));
-
-        $actor = $request->user();
 
         return Inertia::render('Admin/Courses/Classes/Index', [
             'course' => CoursePresenter::forShow($course),
@@ -98,6 +99,7 @@ class CourseClassController extends Controller
         abort_unless($request->user()?->can('course-classes-update'), 403);
         $this->authorizeManagedCourse($request, $course, 'update');
         $courseClass = $this->courseClassOrFail($course, $courseClass->id);
+        abort_unless($request->user() !== null && CourseOwnership::canManageClass($request->user(), $courseClass), 403);
 
         $courseClass->load(['classInstructors.user']);
 
@@ -182,14 +184,31 @@ class CourseClassController extends Controller
     ): RedirectResponse {
         $this->authorizeManagedCourse($request, $course, 'update');
         $courseClass = $this->courseClassOrFail($course, $courseClass->id);
+        abort_unless($request->user() !== null && CourseOwnership::canManageClass($request->user(), $courseClass), 403);
         $data = $request->validated();
+
+        $previousInstructorIds = $courseClass->classInstructors()
+            ->pluck('user_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
 
         $courseClass->update($this->mappedAttributes($data));
         $this->syncInstructors($courseClass, $data['instructors'] ?? []);
 
+        $currentInstructorIds = collect($data['instructors'] ?? [])
+            ->pluck('user_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $removedInstructorIds = array_values(array_diff($previousInstructorIds, $currentInstructorIds));
+
         return redirect()
             ->route($this->nestedCourseRoutePrefix($request).'.courses.classes.edit', [$course, $courseClass])
-            ->with('success', $this->updateSuccessMessage($courseClass, $adobeMeetings, $request->user()));
+            ->with('success', $this->updateSuccessMessage($courseClass, $adobeMeetings, $request->user(), $removedInstructorIds));
     }
 
     public function destroy(Request $request, Course $course, CourseClass $courseClass): RedirectResponse
@@ -197,6 +216,7 @@ class CourseClassController extends Controller
         abort_unless($request->user()?->can('course-classes-delete'), 403);
         $this->authorizeManagedCourse($request, $course, 'update');
         $courseClass = $this->courseClassOrFail($course, $courseClass->id);
+        abort_unless($request->user() !== null && CourseOwnership::canManageClass($request->user(), $courseClass), 403);
         $courseClass->delete();
 
         return redirect()
@@ -282,21 +302,29 @@ class CourseClassController extends Controller
         return $this->appendAdobeProvisionMessage($courseClass, $adobeMeetings, $message, $actor);
     }
 
+    /**
+     * @param  list<int>  $removedInstructorIds
+     */
     private function updateSuccessMessage(
         CourseClass $courseClass,
         ProvisionCourseClassAdobeMeetingService $adobeMeetings,
         ?User $actor = null,
+        array $removedInstructorIds = [],
     ): string {
         $message = 'کلاس به‌روزرسانی شد.';
 
-        return $this->appendAdobeProvisionMessage($courseClass, $adobeMeetings, $message, $actor);
+        return $this->appendAdobeProvisionMessage($courseClass, $adobeMeetings, $message, $actor, $removedInstructorIds);
     }
 
+    /**
+     * @param  list<int>  $removedInstructorIds
+     */
     private function appendAdobeProvisionMessage(
         CourseClass $courseClass,
         ProvisionCourseClassAdobeMeetingService $adobeMeetings,
         string $message,
         ?User $actor = null,
+        array $removedInstructorIds = [],
     ): string {
         $fresh = $courseClass->fresh() ?? $courseClass;
 
@@ -313,6 +341,22 @@ class CourseClassController extends Controller
 
         $instructorSync = app(SyncAdobeConnectClassInstructorsService::class);
         $fresh = $fresh->fresh() ?? $fresh;
+
+        if ($removedInstructorIds !== []) {
+            try {
+                $revokeStats = $instructorSync->revokeUsers($fresh, $removedInstructorIds);
+                $removedCount = $revokeStats['revoked'] + $revokeStats['downgraded'];
+                if ($removedCount > 0) {
+                    $message .= " دسترسی host برای {$removedCount} استاد حذف‌شده لغو شد.";
+                }
+                if ($revokeStats['failed'] > 0) {
+                    $message .= " لغو دسترسی {$revokeStats['failed']} استاد قبلی در Adobe ناموفق بود.";
+                }
+            } catch (\Throwable $exception) {
+                report($exception);
+                $message .= ' لغو دسترسی اساتید قبلی در Adobe انجام نشد.';
+            }
+        }
 
         try {
             $instructorStats = $instructorSync->sync($fresh);

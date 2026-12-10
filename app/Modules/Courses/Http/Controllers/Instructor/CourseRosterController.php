@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Courses\Enums\EnrollmentStatus;
 use App\Modules\Courses\Models\Course;
 use App\Modules\Courses\Models\Enrollment;
+use App\Modules\Courses\Support\CourseOwnership;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -16,7 +17,14 @@ class CourseRosterController extends Controller
     {
         $this->authorize('view', $course);
 
-        $classIds = $course->courseClasses()->pluck('id');
+        $user = $request->user();
+        abort_if($user === null, 403);
+
+        $classIds = CourseOwnership::scopeClassesForManager(
+            $course->courseClasses()->getQuery(),
+            $user,
+            $course,
+        )->pluck('id');
 
         $enrollments = Enrollment::query()
             ->whereIn('course_class_id', $classIds)

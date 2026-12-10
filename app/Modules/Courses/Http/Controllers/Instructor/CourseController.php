@@ -101,7 +101,16 @@ class CourseController extends Controller
     {
         $this->authorize('view', $course);
 
-        $classes = $course->courseClasses()
+        $user = $request->user();
+        abort_if($user === null, 403);
+
+        $classesQuery = CourseOwnership::scopeClassesForManager(
+            $course->courseClasses()->getQuery(),
+            $user,
+            $course,
+        );
+
+        $classes = (clone $classesQuery)
             ->withCount(['classSessions', 'enrollments'])
             ->orderBy('id')
             ->get()
@@ -123,8 +132,8 @@ class CourseController extends Controller
             ->values()
             ->all();
 
-        $classIds = $course->courseClasses()->pluck('id');
-        $sessionsTotal = $course->courseClasses()
+        $classIds = (clone $classesQuery)->pluck('id');
+        $sessionsTotal = (clone $classesQuery)
             ->withCount('classSessions')
             ->get()
             ->sum('class_sessions_count');

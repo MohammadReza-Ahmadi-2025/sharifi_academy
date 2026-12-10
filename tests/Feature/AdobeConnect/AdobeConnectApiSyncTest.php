@@ -83,6 +83,18 @@ XML);
 
         $this->assertSame('8001', $created['sco_id']);
         $this->assertSame('/auto-room/', $created['url_path']);
+
+        Http::assertSent(function ($request): bool {
+            if (! str_contains($request->url(), 'action=sco-update')) {
+                return false;
+            }
+
+            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $params);
+            $pattern = '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$/';
+
+            return preg_match($pattern, (string) ($params['date-begin'] ?? '')) === 1
+                && preg_match($pattern, (string) ($params['date-end'] ?? '')) === 1;
+        });
     }
 
     public function test_provision_service_creates_adobe_room_for_online_class(): void
@@ -117,6 +129,10 @@ XML);
 XML);
             }
 
+            if (str_contains($url, 'action=permissions-update')) {
+                return Http::response('<?xml version="1.0"?><results><status code="ok"/></results>');
+            }
+
             return Http::response('<?xml version="1.0"?><results><status code="invalid"/></results>', 200);
         });
 
@@ -144,6 +160,11 @@ XML);
             'sco_id' => '9002',
             'class_session_id' => null,
         ]);
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'action=permissions-update')
+            && str_contains($request->url(), 'acl-id=9002')
+            && str_contains($request->url(), 'principal-id=public-access')
+            && str_contains($request->url(), 'permission-id=denied'));
     }
 
     public function test_room_payload_factory_fetches_sco_info_when_url_path_missing(): void
