@@ -67,6 +67,11 @@ final class AdobeConnectConfig
         return (bool) config('adobe_connect.auto_sync_enabled', true);
     }
 
+    public function autoSyncWithinMinutes(): int
+    {
+        return max(1, (int) config('adobe_connect.auto_sync_within_minutes', 10));
+    }
+
     public function autoSyncWithinHours(): int
     {
         return max(1, (int) config('adobe_connect.auto_sync_within_hours', 48));

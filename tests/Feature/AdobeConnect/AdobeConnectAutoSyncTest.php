@@ -162,5 +162,60 @@ XML);
     {
         $this->artisan('adobe-connect:auto-sync', ['--hours' => 24, '--no-attendance' => true, '--no-recordings' => true])
             ->assertSuccessful();
+
+        $this->artisan('adobe-connect:auto-sync', ['--minutes' => 10, '--no-attendance' => true, '--no-recordings' => true])
+            ->assertSuccessful();
+    }
+
+    public function test_auto_sync_minutes_window_only_selects_sessions_within_ten_minutes(): void
+    {
+        $course = Course::query()->create([
+            'title' => 'Ten Min Sync',
+            'slug' => 'ten-min-sync',
+            'status' => CourseStatus::Published,
+        ]);
+
+        $class = CourseClass::query()->create([
+            'course_id' => $course->id,
+            'name' => 'کلاس',
+            'code' => 'TEN-1',
+            'status' => CourseClassStatus::Ongoing,
+            'delivery_type' => CourseClassDeliveryType::Online,
+            'online_platform' => CourseClassOnlinePlatform::AdobeConnect,
+            'price' => 0,
+        ]);
+
+        AdobeRoom::query()->create([
+            'course_class_id' => $class->id,
+            'sco_id' => 'sco-ten-1',
+            'url_path' => '/ten-room/',
+            'meeting_url' => 'https://connect.test/ten-room/',
+            'access_type' => AdobeRoomAccessType::Protected,
+            'status' => AdobeRoomStatus::Active,
+        ]);
+
+        // Ended 5 minutes ago -> should be included
+        ClassSession::query()->create([
+            'course_class_id' => $class->id,
+            'session_number' => 1,
+            'title' => 'جلسه ۵ دقیقه پیش',
+            'status' => ClassSessionStatus::Completed,
+            'scheduled_start_at' => now()->subHours(2),
+            'scheduled_end_at' => now()->subMinutes(5),
+        ]);
+
+        // Ended 30 minutes ago -> should be excluded
+        ClassSession::query()->create([
+            'course_class_id' => $class->id,
+            'session_number' => 2,
+            'title' => 'جلسه ۳۰ دقیقه پیش',
+            'status' => ClassSessionStatus::Completed,
+            'scheduled_start_at' => now()->subHours(3),
+            'scheduled_end_at' => now()->subMinutes(30),
+        ]);
+
+        $stats = app(AutoSyncAdobeConnectSessionsService::class)->syncRecentMinutes(10, false, false);
+
+        $this->assertSame(1, $stats['sessions']);
     }
 }

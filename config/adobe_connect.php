@@ -34,7 +34,10 @@ return [
     /** همگام‌سازی خودکار ضبط و حضور جلسات اخیر (scheduler) */
     'auto_sync_enabled' => (bool) env('ADOBE_CONNECT_AUTO_SYNC_ENABLED', true),
 
-    /** پنجرهٔ زمانی (ساعت) برای همگام‌سازی خودکار جلسات پایان‌یافته */
+    /** پنجرهٔ زمانی (دقیقه) برای همگام‌سازی خودکار جلسات پایان‌یافته */
+    'auto_sync_within_minutes' => (int) env('ADOBE_CONNECT_AUTO_SYNC_WITHIN_MINUTES', 10),
+
+    /** پنجرهٔ زمانی (ساعت) — برای سازگاری عقب‌رو در صورت استفاده از --hours */
     'auto_sync_within_hours' => (int) env('ADOBE_CONNECT_AUTO_SYNC_WITHIN_HOURS', 48),
 
     /** @var list<string> پوشه‌های محتمل برای ساخت کاربر (principal-update) */

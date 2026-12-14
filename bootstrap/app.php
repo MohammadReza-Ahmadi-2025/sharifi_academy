@@ -125,7 +125,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withSchedule(function (Schedule $schedule): void {
         $schedule->command('cart:clear-expired-items')->everyFiveMinutes();
         $schedule->command('courses:expire-unpaid-enrollments')->everyMinute()->withoutOverlapping();
-        $schedule->command('adobe-connect:auto-sync')->hourly()->withoutOverlapping();
+        $schedule->command('adobe-connect:auto-sync')->everyFiveMinutes()->withoutOverlapping();
 
     })
     ->create();

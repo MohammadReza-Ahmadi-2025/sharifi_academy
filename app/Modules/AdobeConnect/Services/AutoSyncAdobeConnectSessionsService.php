@@ -30,6 +30,20 @@ class AutoSyncAdobeConnectSessionsService
      */
     public function syncRecent(int $withinHours = 48, bool $recordings = true, bool $attendance = true): array
     {
+        return $this->syncRecentMinutes(max(1, $withinHours) * 60, $recordings, $attendance);
+    }
+
+    /**
+     * @return array{
+     *     sessions: int,
+     *     recordings_synced: int,
+     *     recordings_failed: int,
+     *     attendance_synced: int,
+     *     attendance_failed: int
+     * }
+     */
+    public function syncRecentMinutes(int $withinMinutes = 10, bool $recordings = true, bool $attendance = true): array
+    {
         $stats = [
             'sessions' => 0,
             'recordings_synced' => 0,
@@ -42,7 +56,7 @@ class AutoSyncAdobeConnectSessionsService
             return $stats;
         }
 
-        $sessions = $this->recentEligibleSessions($withinHours);
+        $sessions = $this->recentEligibleSessions($withinMinutes);
         $stats['sessions'] = $sessions->count();
 
         foreach ($sessions as $session) {
@@ -79,10 +93,10 @@ class AutoSyncAdobeConnectSessionsService
     /**
      * @return Collection<int, ClassSession>
      */
-    private function recentEligibleSessions(int $withinHours): Collection
+    private function recentEligibleSessions(int $withinMinutes): Collection
     {
-        $hours = max(1, $withinHours);
-        $from = now()->subHours($hours);
+        $minutes = max(1, $withinMinutes);
+        $from = now()->subMinutes($minutes);
         $to = now()->addHour();
 
         return ClassSession::query()

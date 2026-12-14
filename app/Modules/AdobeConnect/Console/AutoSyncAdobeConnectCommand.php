@@ -9,6 +9,7 @@ use Illuminate\Console\Command;
 class AutoSyncAdobeConnectCommand extends Command
 {
     protected $signature = 'adobe-connect:auto-sync
+                            {--minutes= : Override lookback window in minutes}
                             {--hours= : Override lookback window in hours}
                             {--no-recordings : Skip recording import}
                             {--no-attendance : Skip attendance sync}';
@@ -25,25 +26,30 @@ class AutoSyncAdobeConnectCommand extends Command
             return self::SUCCESS;
         }
 
-        if (! $config->autoSyncEnabled() && ! $this->option('hours')) {
+        $hasExplicitWindow = filled($this->option('minutes')) || filled($this->option('hours'));
+        if (! $config->autoSyncEnabled() && ! $hasExplicitWindow) {
             $this->warn('Adobe Connect auto-sync is disabled (ADOBE_CONNECT_AUTO_SYNC_ENABLED=false).');
 
             return self::SUCCESS;
         }
 
-        $hours = filled($this->option('hours'))
-            ? max(1, (int) $this->option('hours'))
-            : $config->autoSyncWithinHours();
+        if (filled($this->option('minutes'))) {
+            $minutes = max(1, (int) $this->option('minutes'));
+        } elseif (filled($this->option('hours'))) {
+            $minutes = max(1, (int) $this->option('hours')) * 60;
+        } else {
+            $minutes = $config->autoSyncWithinMinutes();
+        }
 
-        $stats = $autoSync->syncRecent(
-            $hours,
+        $stats = $autoSync->syncRecentMinutes(
+            $minutes,
             ! (bool) $this->option('no-recordings'),
             ! (bool) $this->option('no-attendance'),
         );
 
         $this->info(sprintf(
-            'Auto-sync done (last %dh): sessions=%d recordings=%d (failed=%d) attendance=%d (failed=%d)',
-            $hours,
+            'Auto-sync done (last %dm): sessions=%d recordings=%d (failed=%d) attendance=%d (failed=%d)',
+            $minutes,
             $stats['sessions'],
             $stats['recordings_synced'],
             $stats['recordings_failed'],

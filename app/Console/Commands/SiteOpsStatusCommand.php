@@ -44,7 +44,7 @@ class SiteOpsStatusCommand extends Command
         $this->components->info('پروداکشن — کرون و صف');
         $this->line('* * * * * cd '.base_path().' && php artisan schedule:run >> /dev/null 2>&1');
         $this->line('php artisan queue:work --sleep=3 --tries=3 --max-time=3600');
-        $this->line('زمان‌بندی فعال: cart:clear-expired-items (هر ۵ دقیقه)، adobe-connect:auto-sync (ساعتی)');
+        $this->line('زمان‌بندی فعال: cart:clear-expired-items (هر ۵ دقیقه)، adobe-connect:auto-sync (هر ۵ دقیقه، بازه ۱۰ دقیقه اخیر)');
 
         return self::SUCCESS;
     }
